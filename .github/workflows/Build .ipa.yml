@@ -1,0 +1,84 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'wiki/**', 'fastlane/**']
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IOS_MIN: '15.0'
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Flutter (version pinned by the app)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: any
+          flutter-version-file: pubspec.yaml
+          cache: true
+
+      - name: Create iOS project
+        run: |
+          flutter create --platforms=ios --org com.noaisu .
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = $IOS_MIN;/g" ios/Runner.xcodeproj/project.pbxproj
+
+      - name: Configure Info.plist
+        run: |
+          P=ios/Runner/Info.plist
+          plutil -replace CFBundleDisplayName -string "LoliSnatcher" $P
+          plutil -replace NSFaceIDUsageDescription -string "Used to unlock the app" $P
+          plutil -replace NSLocalNetworkUsageDescription -string "Used to reach servers on your network, such as Hydrus or LoliSync" $P
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsArbitraryLoads":true}' $P
+          # Makes downloads visible in the Files app
+          plutil -replace UIFileSharingEnabled -bool YES $P
+          plutil -replace LSSupportsOpeningDocumentsInPlace -bool YES $P
+
+      - run: flutter pub get
+
+      - name: Generate app icons
+        run: |
+          cat > ios_icons.yaml <<'YAML'
+          flutter_launcher_icons:
+            android: false
+            ios: true
+            remove_alpha_ios: true
+            image_path: assets/images/app_icon.png
+          YAML
+          dart run flutter_launcher_icons -f ios_icons.yaml
+
+      - name: Build
+        run: |
+          flutter build ios --config-only --release --no-codesign --dart-define=LS_IS_STORE=false
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/^# *platform :ios.*/platform :ios, '$IOS_MIN'/" ios/Podfile
+          fi
+          flutter build ios --release --no-codesign --dart-define=LS_IS_STORE=false
+
+      - name: Package IPA
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/ios/iphoneos/Runner.app dist/Payload/
+          cd dist
+          zip -qry LoliSnatcher-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LoliSnatcher-ipa
+          path: dist/LoliSnatcher-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
