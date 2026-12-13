@@ -2,9 +2,6 @@ name: iOS unsigned IPA
 
 on:
   workflow_dispatch:
-  push:
-    branches: [master]
-    paths-ignore: ['**.md', 'wiki/**', 'fastlane/**']
 
 concurrency:
   group: ios-ipa-${{ github.ref }}
