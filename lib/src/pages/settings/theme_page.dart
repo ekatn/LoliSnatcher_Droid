@@ -579,6 +579,19 @@ class _ThemePageState extends State<ThemePage> {
                     if (mounted) setState(() {});
                   },
                 ),
+              ListTile(
+                title: Text('Loading GIF height: ${settingsHandler.loadingGifHeight}'),
+                subtitle: Slider(
+                  value: settingsHandler.loadingGifHeight.toDouble(),
+                  min: 50,
+                  max: 600,
+                  divisions: 55,
+                  onChanged: (value) {
+                    setState(() => settingsHandler.loadingGifHeight = value.round());
+                  },
+                  onChangeEnd: (_) => settingsHandler.saveSettings(restate: false),
+                ),
+              ),
             ],
           ),
         ),

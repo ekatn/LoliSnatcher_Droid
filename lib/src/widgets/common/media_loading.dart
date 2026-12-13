@@ -348,13 +348,15 @@ class _MediaLoadingState extends State<MediaLoading> {
       if (settingsHandler.loadingGif) {
         children = [
           Center(
-            child: settingsHandler.loadingGifPathOverride.isEmpty
-                ? const Image(image: AssetImage('assets/images/loading.gif'))
-                : Image.file(
-                    File(settingsHandler.loadingGifPathOverride),
-                    height: 200,
-                    errorBuilder: (_, _, _) => const Image(image: AssetImage('assets/images/loading.gif')),
-                  ),
+            child: SizedBox(
+              height: settingsHandler.loadingGifHeight.toDouble(),
+              child: settingsHandler.loadingGifPathOverride.isEmpty
+                  ? const Image(image: AssetImage('assets/images/loading.gif'))
+                  : Image.file(
+                      File(settingsHandler.loadingGifPathOverride),
+                      errorBuilder: (_, _, _) => const Image(image: AssetImage('assets/images/loading.gif')),
+                    ),
+            ),
           ),
           const SizedBox(height: 30),
           LoadingText(

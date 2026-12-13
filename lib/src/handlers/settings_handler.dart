@@ -148,6 +148,7 @@ class SettingsHandler {
   int galleryAutoScrollTime = 4000;
   int cacheSize = 3;
   int autoLockTimeout = 120;
+  int loadingGifHeight = 350;
 
   double mousewheelScrollSpeed = 10;
   double preloadSizeLimit = 0.2;
@@ -274,6 +275,7 @@ class SettingsHandler {
     'enableDrawerMascot',
     'drawerMascotPathOverride',
     'loadingGifPathOverride',
+    'loadingGifHeight',
     'allowSelfSignedCerts',
     'showFps',
     'showPerf',
@@ -401,6 +403,13 @@ class SettingsHandler {
     'loadingGifPathOverride': {
       'type': 'string',
       'default': '',
+    },
+    'loadingGifHeight': {
+      'type': 'int',
+      'default': 350,
+      'step': 10,
+      'lowerLimit': 50,
+      'upperLimit': 600,
     },
     'backupPath': {
       'type': 'string',
@@ -1186,6 +1195,8 @@ class SettingsHandler {
         return drawerMascotPathOverride;
       case 'loadingGifPathOverride':
         return loadingGifPathOverride;
+      case 'loadingGifHeight':
+        return loadingGifHeight;
       case 'backupPath':
         return backupPath;
       case 'enableDrawerMascot':
@@ -1568,6 +1579,9 @@ class SettingsHandler {
         break;
       case 'loadingGifPathOverride':
         loadingGifPathOverride = validatedValue;
+        break;
+      case 'loadingGifHeight':
+        loadingGifHeight = validatedValue;
         break;
       case 'enableDrawerMascot':
         enableDrawerMascot = validatedValue;
