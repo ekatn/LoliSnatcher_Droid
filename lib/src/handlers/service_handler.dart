@@ -11,6 +11,8 @@ import 'package:lolisnatcher/src/services/saf_file_cache.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 
+import 'package:wakelock_plus/wakelock_plus.dart';
+
 //The ServiceHandler class calls kotlin functions in MainActivity.kt
 class ServiceHandler {
   static void log(
@@ -432,14 +434,20 @@ class ServiceHandler {
 
   static void disableSleep({bool force = false}) {
     final SettingsHandler settingsHandler = SettingsHandler.instance;
-    if (Platform.isAndroid && (settingsHandler.wakeLockEnabled || force)) {
+    if (!settingsHandler.wakeLockEnabled && !force) return;
+
+    if (Platform.isAndroid) {
       platform.invokeMethod('disableSleep');
+    } else if (Platform.isIOS) {
+      unawaited(WakelockPlus.enable());
     }
   }
 
   static void enableSleep() {
     if (Platform.isAndroid) {
       platform.invokeMethod('enableSleep');
+    } else if (Platform.isIOS) {
+      unawaited(WakelockPlus.disable());
     }
   }
 

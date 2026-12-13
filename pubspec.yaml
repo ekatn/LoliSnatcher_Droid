@@ -102,6 +102,7 @@ dependencies:
   video_player: ^2.14.1
   waterfall_flow: ^3.1.1
   xml: ^7.1.0
+  wakelock_plus: 1.8.2
 
 
 
