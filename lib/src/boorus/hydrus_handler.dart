@@ -223,6 +223,11 @@ class HydrusHandler extends BooruHandler {
 
   Future addURL(BooruItem item, {bool usePostUrl = false}) async {
     try {
+      String? derivedSource;
+      try {
+        final uri = Uri.parse(usePostUrl ? item.postURL : item.fileURL);
+        derivedSource = uri.host.replaceFirst('www.', '');
+      } catch (_) {}
       final String url = '${booru.baseURL}/add_urls/add_url';
       Logger.Inst().log(url, 'HydrusHandler', 'addURL', LogTypes.booruHandlerInfo);
       Logger.Inst().log(booru.apiKey, 'HydrusHandler', 'addURL', LogTypes.booruHandlerInfo);
@@ -243,6 +248,12 @@ class HydrusHandler extends BooruHandler {
         data: {
           'url': usePostUrl ? item.postURL : item.fileURL,
           'filterable_tags': item.tagsList.map((t) => t.fullString).toList(),
+          'service_keys_to_additional_tags': {
+            '6c6f63616c2074616773': [
+              'unchecked',
+              if (derivedSource != null) 'site:$derivedSource',
+            ],
+          },
         },
       );
     } catch (e, s) {
