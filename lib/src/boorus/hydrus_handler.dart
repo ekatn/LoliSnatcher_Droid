@@ -12,6 +12,8 @@ import 'package:lolisnatcher/src/handlers/navigation_handler.dart';
 import 'package:lolisnatcher/src/utils/dio_network.dart';
 import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
+import 'package:dio/dio.dart';
+import 'package:lolisnatcher/src/data/tag_suggestion.dart';
 
 // TODO refactor
 
@@ -19,6 +21,9 @@ class HydrusHandler extends BooruHandler {
   HydrusHandler(super.booru, super.limit);
 
   dynamic _fileIDs;
+
+  @override
+  bool get hasTagSuggestions => true;
 
   @override
   Map<String, String> getHeaders() {
@@ -283,7 +288,99 @@ class HydrusHandler extends BooruHandler {
     return '';
   }
 
-@override
+  Stream<Map<String, dynamic>> addURLs(
+    List<BooruItem> items, {
+    int cooldownMs = 250,
+    bool usePostUrl = false,
+    CancelToken? cancelToken,
+    String? sourceBooruName,
+  }) async* {
+    int sent = 0;
+    final List<BooruItem> failed = [];
+    final List<BooruItem> cancelled = [];
+
+    for (final item in items) {
+      if (cancelToken?.isCancelled == true) {
+        cancelled.addAll(items.skip(sent + failed.length + cancelled.length));
+        break;
+      }
+
+      try {
+        String? derivedSource;
+        try {
+          final uri = Uri.parse(usePostUrl ? item.postURL : item.fileURL);
+          derivedSource = uri.host.replaceFirst('www.', '');
+        } catch (_) {}
+
+        final String url = '${booru.baseURL}/add_urls/add_url';
+        await DioNetwork.post(
+          url,
+          headers: {
+            HttpHeaders.contentTypeHeader: 'application/json',
+            if (booru.apiKey?.isNotEmpty == true) 'Hydrus-Client-API-Access-Key': booru.apiKey,
+          },
+          data: {
+            'url': usePostUrl ? item.postURL : item.fileURL,
+            'filterable_tags': item.tagsList.map((t) => t.fullString).toList(),
+            'service_keys_to_additional_tags': {
+              '6c6f63616c2074616773': [
+                'unchecked',
+                if (derivedSource != null) 'site:$derivedSource',
+              ],
+            },
+          },
+          cancelToken: cancelToken,
+        );
+        sent++;
+      } on DioException catch (e) {
+        if (e.type == DioExceptionType.cancel) {
+          cancelled.addAll(items.skip(sent + failed.length + cancelled.length));
+          break;
+        }
+        Logger.Inst().log(e.toString(), 'HydrusHandler', 'addURLs', LogTypes.exception);
+        failed.add(item);
+      } catch (e, s) {
+        Logger.Inst().log(e.toString(), 'HydrusHandler', 'addURLs', LogTypes.exception, s: s);
+        failed.add(item);
+      }
+
+      yield {'sent': sent};
+
+      if (cooldownMs > 0) {
+        await Future.delayed(Duration(milliseconds: cooldownMs));
+      }
+    }
+
+    yield {
+      'sent': sent,
+      'failed': failed,
+      'cancelled': cancelled,
+    };
+  }
+
+  @override
+  String makeTagURL(String input) {
+    return '${booru.baseURL}/add_tags/search_tags?search=${Uri.encodeComponent(input)}&tag_display_type=display';
+  }
+
+  @override
+  List parseTagSuggestionsList(dynamic response) {
+    final Map<String, dynamic> parsedResponse = response.data is String ? jsonDecode(response.data) : response.data;
+    return parsedResponse['tags'] ?? [];
+  }
+
+  @override
+  TagSuggestion? parseTagSuggestion(dynamic responseItem, int index) {
+    final String tag = responseItem['value'] ?? '';
+    if (tag.isEmpty) return null;
+
+    return TagSuggestion(
+      tag: tag,
+      count: responseItem['count'] ?? 0,
+    );
+  }
+
+  @override
   String makeURL(String tags) {
     if (tags.trim().isEmpty) {
       tags = '*';

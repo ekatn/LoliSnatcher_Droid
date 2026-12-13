@@ -16,6 +16,8 @@ import 'package:lolisnatcher/src/services/image_writer.dart';
 import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail_build.dart';
 
+import 'package:lolisnatcher/src/boorus/hydrus_handler.dart';
+
 class SnatchHandler {
   SnatchHandler() {
     queuedList.addListener(queuedListListener);
@@ -480,6 +482,60 @@ class SnatchHandler {
       // TODO error handling?
     }
     queue(booruItems, booru, cooldown, false);
+  }
+
+  Future<void> sendToHydrus(List<BooruItem> items, Booru hydrusBooru, int cooldownMs, {String? sourceBooruName}) async {
+    final handler = HydrusHandler(hydrusBooru, 10);
+
+    active.value = true;
+    status.value = '0/${items.length}';
+    received.value = 0;
+    total.value = items.length;
+
+    handler
+        .addURLs(items, cooldownMs: cooldownMs, usePostUrl: true, sourceBooruName: sourceBooruName)
+        .listen(
+          (Map<String, dynamic> data) {
+            final int sent = data['sent'] as int;
+            final bool isLast = data.containsKey('failed');
+
+            received.value = sent;
+            status.value = '$sent/${items.length}';
+
+            if (isLast) {
+              final List<BooruItem> failed = List<BooruItem>.from(data['failed'] ?? []);
+              final List<BooruItem> cancelled = List<BooruItem>.from(data['cancelled'] ?? []);
+
+              failedItems.addAll(failed.map((e) => (booru: hydrusBooru, item: e)));
+              cancelledItems.addAll(cancelled.map((e) => (booru: hydrusBooru, item: e)));
+
+              if (SettingsHandler.instance.downloadNotifications) {
+                FlashElements.showSnackbar(
+                  duration: const Duration(seconds: 2),
+                  position: FlashPosition.top,
+                  title: Text('Sent to Hydrus: $sent/${items.length}', style: const TextStyle(fontSize: 20)),
+                  content: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (failed.isNotEmpty) Text('Failed: ${failed.length}'),
+                      if (cancelled.isNotEmpty) Text('Cancelled: ${cancelled.length}'),
+                    ],
+                  ),
+                  leadingIcon: Icons.done_all,
+                  sideColor: failed.isNotEmpty ? Colors.red : Colors.green,
+                );
+              }
+            }
+          },
+          onDone: () {
+            status.value = '';
+            active.value = false;
+            received.value = 0;
+            total.value = 0;
+            queueProgress.value = 0;
+            trySnatch();
+          },
+        );
   }
 
   void dispose() {

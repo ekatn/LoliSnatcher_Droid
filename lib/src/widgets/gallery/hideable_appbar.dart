@@ -591,21 +591,30 @@ class _HideableAppBarState extends State<HideableAppBar> {
         return () async => autoScrollState(!autoScroll);
       case .snatch:
         return () async {
-          if (!await setPermissions()) return;
+          final booru = widget.tab.booruHandler.booru;
+          final isHydrus = booru.type?.isHydrus == true;
 
-          // call a function to save the currently viewed image when the save button is pressed
-          snatchHandler.queue(
-            [item],
-            widget.tab.booruHandler.booru,
-            settingsHandler.snatchCooldown,
-            false,
-          );
-          if (settingsHandler.favouriteOnSnatch) {
-            await widget.tab.toggleItemFavourite(
-              page.value,
-              forcedValue: true,
-              skipSnatching: true,
+          if (isHydrus) {
+            await snatchHandler.sendToHydrus(
+              [item],
+              booru,
+              settingsHandler.snatchCooldown,
             );
+          } else {
+            if (!await setPermissions()) return;
+            snatchHandler.queue(
+              [item],
+              booru,
+              settingsHandler.snatchCooldown,
+              false,
+            );
+            if (settingsHandler.favouriteOnSnatch) {
+              await widget.tab.toggleItemFavourite(
+                page.value,
+                forcedValue: true,
+                skipSnatching: true,
+              );
+            }
           }
           setState(() {});
         };

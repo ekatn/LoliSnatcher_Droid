@@ -39,6 +39,40 @@ class DownloadsDrawerController {
   void clearHandlerCache() => _handlerCache.clear();
 
   Future<void> onStartSnatching(BuildContext context, bool isLongTap) async {
+    if (searchHandler.currentSelected.isEmpty) {
+      FlashElements.showSnackbar(
+        context: context,
+        title: Text(
+          context.loc.settings.downloads.noItemsSelected,
+          style: const TextStyle(fontSize: 20),
+        ),
+        overrideLeadingIconWidget: const Kaomoji(
+          category: KaomojiCategory.dissatisfaction,
+          style: TextStyle(fontSize: 18),
+        ),
+      );
+      return;
+    }
+
+    final currentBooru = searchHandler.currentBooru;
+    final isSourceHydrus = currentBooru.type?.isHydrus == true;
+
+    if (!isSourceHydrus && settingsHandler.hasHydrus) {
+      final Booru? hydrusBooru = settingsHandler.booruList.firstWhereOrNull((b) => b.type?.isHydrus == true);
+
+      if (hydrusBooru != null) {
+        await snatchHandler.sendToHydrus(
+          [...searchHandler.currentSelected],
+          hydrusBooru,
+          settingsHandler.snatchCooldown,
+          sourceBooruName: currentBooru.name?.toLowerCase(),
+        );
+        await Future.delayed(const Duration(milliseconds: 100));
+        searchHandler.currentTab.selected.clear();
+        return;
+      }
+    }
+
     if (!await setPermissions()) {
       FlashElements.showSnackbar(
         context: context,
@@ -53,42 +87,22 @@ class DownloadsDrawerController {
       return;
     }
 
-    final currentTab = searchHandler.currentTabOrNull;
-    final currentBooru = searchHandler.currentBooruOrNull;
-    final currentSelected = searchHandler.currentSelectedOrNull;
-    if (currentTab == null || currentBooru == null || currentSelected == null) {
-      return;
+    snatchHandler.queue(
+      [...searchHandler.currentSelected],
+      currentBooru,
+      settingsHandler.snatchCooldown,
+      isLongTap,
+    );
+    if (settingsHandler.favouriteOnSnatch) {
+      await searchHandler.currentTab.updateFavForMultipleItems(
+        searchHandler.currentSelected,
+        newValue: true,
+        skipSnatching: true,
+      );
     }
 
-    if (currentSelected.isNotEmpty) {
-      snatchHandler.queue(
-        [...currentSelected],
-        currentBooru,
-        settingsHandler.snatchCooldown,
-        isLongTap,
-      );
-      if (settingsHandler.favouriteOnSnatch) {
-        await currentTab.updateFavForMultipleItems(
-          currentSelected,
-          newValue: true,
-          skipSnatching: true,
-        );
-      }
-      await Future.delayed(const Duration(milliseconds: 100));
-      currentTab.selected.clear();
-    } else {
-      FlashElements.showSnackbar(
-        context: context,
-        title: Text(
-          context.loc.settings.downloads.noItemsSelected,
-          style: const TextStyle(fontSize: 20),
-        ),
-        overrideLeadingIconWidget: const Kaomoji(
-          category: KaomojiCategory.dissatisfaction,
-          style: TextStyle(fontSize: 18),
-        ),
-      );
-    }
+    await Future.delayed(const Duration(milliseconds: 100));
+    searchHandler.currentTab.selected.clear();
   }
 
   Future<void> onRetryFailedItem(
