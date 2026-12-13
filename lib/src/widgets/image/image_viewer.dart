@@ -383,6 +383,10 @@ class ImageViewerState extends State<ImageViewer> {
     final String url = useFullImage ? widget.booruItem.fileURL : widget.booruItem.sampleURL;
     final bool isAvif = url.contains('.avif');
 
+    final bool sharesThumb = settingsHandler.thumbnailCache && url == widget.booruItem.thumbnailURL;
+    final String folder = sharesThumb ? 'thumbnails' : imageFolder;
+    final bool useCache = sharesThumb || settingsHandler.mediaCache;
+
     provider = isAvif
         ? CustomNetworkAvifImage(
             url,
@@ -392,8 +396,8 @@ class ImageViewerState extends State<ImageViewer> {
               item: widget.booruItem,
               checkForReferer: true,
             ),
-            withCache: settingsHandler.mediaCache,
-            cacheFolder: imageFolder,
+            withCache: useCache,
+            cacheFolder: folder,
             fileNameExtras: widget.booruItem.fileNameExtras,
             onError: (error) {
               if (_isCurrentLoad(loadGeneration)) {
@@ -415,8 +419,8 @@ class ImageViewerState extends State<ImageViewer> {
               item: widget.booruItem,
               checkForReferer: true,
             ),
-            withCache: settingsHandler.mediaCache,
-            cacheFolder: imageFolder,
+            withCache: useCache,
+            cacheFolder: folder,
             fileNameExtras: widget.booruItem.fileNameExtras,
             onError: (error) {
               if (_isCurrentLoad(loadGeneration)) {
@@ -750,12 +754,11 @@ class ImageViewerState extends State<ImageViewer> {
 
           tiledProviders = slices.map((s) {
             return ResizeImage(
-                  MemoryImage(s),
-                  width: tileWidth,
-                  policy: ResizeImagePolicy.fit,
-                  allowUpscaling: false,
-                )
-                as ImageProvider;
+              MemoryImage(s),
+              width: tileWidth,
+              policy: ResizeImagePolicy.fit,
+              allowUpscaling: false,
+            ) as ImageProvider;
           }).toList();
           final double maxWidth = min(size.width, tileWidth.toDouble());
           tiledSize = Size(maxWidth, maxWidth / size.aspectRatio);

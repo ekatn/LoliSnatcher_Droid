@@ -290,27 +290,35 @@ class SearchHandler {
 
   // search box text controller
   final TextEditingController searchTextController = TextEditingController();
+  bool get isCommaSearch => currentBooruHandlerOrNull?.booru.type?.isHydrus == true;
+
+  List<String> splitSearchTags(String text) =>
+      text.split(isCommaSearch ? ',' : ' ').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+
+  String joinSearchTags(List<String> tags) => tags.join(isCommaSearch ? ', ' : ' ');
+
   void addTagToSearch(String tag) {
     if (tag.isNotEmpty) {
-      if (currentBooru.type?.isHydrus == true) {
-        searchTextController.text += ', $tag';
-      } else {
-        searchTextController.text += ' $tag';
-      }
+      searchTextController.text = joinSearchTags([...searchTextControllerTags, tag]);
     }
   }
 
-  List<String> get searchTextControllerTags =>
-      searchTextController.text.trim().split(' ').where((t) => t.isNotEmpty).toList();
+  List<String> get searchTextControllerTags => splitSearchTags(searchTextController.text);
 
   void removeTagFromSearch(String tag) {
-    if (tag.isNotEmpty) {
-      searchTextController.text = searchTextController.text
-          .replaceAll(RegExp(r'(?:-|~)?\d+#(?:-|~)?' + tag.regexpEscape()), '')
-          .replaceAll('-$tag', '')
-          .replaceAll('~$tag', '')
-          .replaceAll(tag, '');
+    if (tag.isEmpty) return;
+
+    if (isCommaSearch) {
+      final List<String> tags = searchTextControllerTags..removeWhere((t) => t == tag || t == '-$tag' || t == '~$tag');
+      searchTextController.text = joinSearchTags(tags);
+      return;
     }
+
+    searchTextController.text = searchTextController.text
+        .replaceAll(RegExp(r'(?:-|~)?\d+#(?:-|~)?' + tag.regexpEscape()), '')
+        .replaceAll('-$tag', '')
+        .replaceAll('~$tag', '')
+        .replaceAll(tag, '');
   }
 
   // search box focus node

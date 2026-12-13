@@ -15,8 +15,6 @@ import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:dio/dio.dart';
 import 'package:lolisnatcher/src/data/tag_suggestion.dart';
 
-import 'dart:math';
-
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 
 // TODO refactor
@@ -171,17 +169,20 @@ class HydrusHandler extends BooruHandler {
               String thumbUrl = '${booru.baseURL}/get_files/thumbnail?$query';
               String sampleUrl = isImage ? fileUrl : thumbUrl;
 
-              if (canRender) {
-                final String renderUrl = '${booru.baseURL}/get_files/render?$query&render_format=33&render_quality=85';
-                final double scale = min(1, 600 / max(width, height));
-                thumbUrl =
-                    '$renderUrl&width=${max(1, (width * scale).round())}&height=${max(1, (height * scale).round())}';
-                sampleUrl = renderUrl;
-              }
+              const Set<String> directTypes = {
+                'image/jpeg',
+                'image/png',
+                'image/gif',
+                'image/apng',
+                'image/webp',
+                'image/bmp',
+              };
 
-              final bool isAnimated = isImage && (mime == 'image/gif' || meta['duration'] != null);
-              if (isAnimated && SettingsHandler.instance.gifsAsThumbnails) {
+              if (directTypes.contains(mime)) {
                 thumbUrl = fileUrl;
+              } else if (canRender) {
+                // AVIF, TIFF, PSD and so on still need Hydrus to convert them
+                thumbUrl = sampleUrl = '${booru.baseURL}/get_files/render?$query&render_format=33&render_quality=85';
               }
 
               final BooruItem item = BooruItem(

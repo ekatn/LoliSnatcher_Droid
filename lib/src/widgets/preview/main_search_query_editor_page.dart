@@ -352,7 +352,7 @@ class _MainSearchQueryEditorPageState extends State<MainSearchQueryEditorPage> {
 
   void onChipDeleteTap(String tag, int tagIndex) {
     final List<String> tempTags = searchHandler.searchTextControllerTags..removeAt(tagIndex);
-    searchHandler.searchTextController.text = tempTags.join(' ');
+    searchHandler.searchTextController.text = searchHandler.joinSearchTags(tempTags);
     if (tagToEditIndex != null) {
       // TODO update index to closest instead of resetting?
       tagToEditIndex = null;
@@ -405,9 +405,12 @@ class _MainSearchQueryEditorPageState extends State<MainSearchQueryEditorPage> {
     if (tagToEditIndex != null) {
       final List<String> tempTags = [...searchHandler.searchTextControllerTags];
       tempTags[tagToEditIndex!] = tagText;
-      searchHandler.searchTextController.text = tempTags.join(' ');
+      searchHandler.searchTextController.text = searchHandler.joinSearchTags(tempTags);
     } else {
-      searchHandler.searchTextController.text = '${searchHandler.searchTextController.text.trim()} $tagText';
+      searchHandler.searchTextController.text = searchHandler.joinSearchTags([
+        ...searchHandler.searchTextControllerTags,
+        tagText,
+      ]);
     }
 
     suggestedTags = [];

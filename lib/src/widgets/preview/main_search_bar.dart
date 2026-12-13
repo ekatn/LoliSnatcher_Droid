@@ -57,7 +57,7 @@ class MainSearchBarWithActions extends StatelessWidget {
     int tagIndex,
   ) {
     final List<String> tempTags = searchHandler.searchTextControllerTags..removeAt(tagIndex);
-    searchHandler.searchTextController.text = tempTags.join(' ');
+    searchHandler.searchTextController.text = searchHandler.joinSearchTags(tempTags);
   }
 
   void onSearchBackgroundTap(BuildContext context) {
@@ -326,7 +326,10 @@ class _MainSearchBarState extends State<MainSearchBar> {
                     if (searchHandler.searchTextController.text.isNotEmpty)
                       Obx(
                         () {
-                          if (searchHandler.currentTabOrNull?.tags.trim() == tags.join(' ')) {
+                          if (searchHandler.joinSearchTags(
+                                searchHandler.splitSearchTags(searchHandler.currentTabOrNull?.tags ?? ''),
+                              ) ==
+                              searchHandler.joinSearchTags(tags)) {
                             return Material(
                               key: const Key('clear-button'),
                               color: Colors.transparent,
@@ -349,7 +352,10 @@ class _MainSearchBarState extends State<MainSearchBar> {
                     //
                     Obx(
                       () {
-                        if (searchHandler.currentTabOrNull?.tags.trim() != tags.join(' ')) {
+                        if (searchHandler.joinSearchTags(
+                              searchHandler.splitSearchTags(searchHandler.currentTabOrNull?.tags ?? ''),
+                            ) !=
+                            searchHandler.joinSearchTags(tags)) {
                           return Material(
                             key: const Key('reset-button'),
                             color: Colors.transparent,

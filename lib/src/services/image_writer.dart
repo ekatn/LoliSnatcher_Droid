@@ -21,6 +21,8 @@ class ImageWriter {
   ImageWriter() {
     setPaths();
   }
+  String folderFor(String url, String folder) =>
+      url.contains('Hydrus-Client') && url.contains('/get_files/file?') ? 'media' : folder;
   final SettingsHandler settingsHandler = SettingsHandler.instance;
   String path = '', cacheRootPath = '';
 
@@ -84,17 +86,25 @@ class ImageWriter {
           cancelToken: cancelToken,
         );
       } else {
-        await DioNetwork.download(
-          url,
-          '$path/$fileName',
-          options: Options(
-            responseType: ResponseType.bytes,
-            contentType: '*/*',
-          ),
-          headers: headers,
-          onReceiveProgress: onProgress,
-          cancelToken: cancelToken,
-        );
+        final String? cached = await getCachePath(url, 'media', fileNameExtras: item.fileNameExtras);
+        if (cached != null) {
+          await Directory(path).create(recursive: true);
+          await File(cached).copy('$path/$fileName');
+          final int size = await File(cached).length();
+          onProgress?.call(size, size);
+        } else {
+          await DioNetwork.download(
+            url,
+            '$path/$fileName',
+            options: Options(
+              responseType: ResponseType.bytes,
+              contentType: '*/*',
+            ),
+            headers: headers,
+            onReceiveProgress: onProgress,
+            cancelToken: cancelToken,
+          );
+        }
       }
 
       try {
@@ -275,7 +285,7 @@ class ImageWriter {
     File? image;
     try {
       await setPaths();
-      final String cachePath = '$cacheRootPath$typeFolder/';
+      final String cachePath = '$cacheRootPath${folderFor(fileURL, typeFolder)}//';
       // print("write cahce from bytes:: cache path is $cachePath");
       await Directory(cachePath).create(recursive: true);
 
@@ -301,7 +311,7 @@ class ImageWriter {
   }) async {
     try {
       await setPaths();
-      final String cachePath = '$cacheRootPath$typeFolder/';
+      final String cachePath = '${folderFor(fileURL, typeFolder)}//';
       final String fileName = sanitizeName(parseThumbUrlToName(fileURL), fileNameExtras: fileNameExtras);
       final File file = File(cachePath + fileName);
       if (await file.exists()) {
@@ -342,7 +352,7 @@ class ImageWriter {
     String cachePath;
     try {
       await setPaths();
-      cachePath = '$cacheRootPath$typeFolder/';
+      cachePath = '$cacheRootPath${folderFor(fileURL, typeFolder)}//';
 
       final String fileName = sanitizeName(
         clearName ? parseThumbUrlToName(fileURL) : fileURL,
@@ -374,7 +384,7 @@ class ImageWriter {
   }) async {
     await setPaths();
     String cachePath;
-    cachePath = '$cacheRootPath$typeFolder/';
+    cachePath = '$cacheRootPath${folderFor(fileURL, typeFolder)}//';
 
     final String fileName = sanitizeName(
       clearName ? parseThumbUrlToName(fileURL) : fileURL,
@@ -538,7 +548,8 @@ class ImageWriter {
   String parseThumbUrlToName(String thumbURL) {
     String result = '';
     if (thumbURL.contains('Hydrus-Client')) {
-      result = "hydrusThumb_${thumbURL.split("&")[0].split("=")[1]}";
+      final Uri uri = Uri.parse(thumbURL);
+      result = 'hydrus_${uri.pathSegments.last}_${uri.queryParameters['file_id']}';
     } else {
       final int queryLastIndex = thumbURL.lastIndexOf('?'); // Sankaku fix
       final int lastIndex = queryLastIndex != -1 ? queryLastIndex : thumbURL.length;

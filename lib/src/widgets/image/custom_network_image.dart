@@ -18,6 +18,89 @@ import 'package:lolisnatcher/src/widgets/image/abstract_custom_network_image.dar
 
 /// Shared logic for downloading, caching, and atomic writing of images.
 class NetworkImageLoader {
+  static final Map<String, _SharedDownload> _active = {};
+
+  static Future<Uint8List> downloadAndCache({
+    required String url,
+    required String? cacheFolder,
+    required String fileNameExtras,
+    required bool withCache,
+    required Map<String, String>? headers,
+    required Duration? sendTimeout,
+    required Duration? receiveTimeout,
+    required CancelToken? cancelToken,
+    required bool withCaptchaCheck,
+    required StreamController<ImageChunkEvent>? chunkEvents,
+    required void Function(bool)? onCacheDetected,
+    void Function(int, int?)? onReceiveProgress,
+  }) async {
+    // same cache path means same file
+    final String key = await ImageWriter().getCachePathString(
+      Uri.base.resolve(url).toString(),
+      cacheFolder ?? 'media',
+      clearName: cacheFolder != 'favicons',
+      fileNameExtras: fileNameExtras,
+    );
+    if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+
+    // don't mix cached and uncached requests
+    final String jobKey = '$withCache|$key';
+    _SharedDownload? job = _active[jobKey];
+    if (job == null) {
+      final _SharedDownload created = _SharedDownload();
+      _active[jobKey] = job = created;
+      created.future =
+          _download(
+            url: url,
+            cacheFolder: cacheFolder,
+            fileNameExtras: fileNameExtras,
+            withCache: withCache,
+            headers: headers,
+            sendTimeout: sendTimeout,
+            receiveTimeout: receiveTimeout,
+            cancelToken: created.token,
+            withCaptchaCheck: withCaptchaCheck,
+            chunkEvents: null,
+            onCacheDetected: (cached) => created.fromCache = cached,
+            onReceiveProgress: (count, total) {
+              for (final listener in created.listeners.toList()) {
+                listener(count, total);
+              }
+            },
+          ).whenComplete(() {
+            created.done = true;
+            if (identical(_active[jobKey], created)) _active.remove(jobKey);
+          });
+    }
+
+    void report(int count, int? total) {
+      if (!(chunkEvents?.isClosed ?? true)) {
+        chunkEvents!.add(ImageChunkEvent(cumulativeBytesLoaded: count, expectedTotalBytes: total));
+      }
+      onReceiveProgress?.call(count, total);
+    }
+
+    job.waiting++;
+    job.listeners.add(report);
+    try {
+      final Uint8List bytes = cancelToken == null
+          ? await job.future
+          : await Future.any<Uint8List>([
+              job.future,
+              cancelToken.whenCancel.then<Uint8List>((error) => throw error),
+            ]);
+      onCacheDetected?.call(job.fromCache);
+      return bytes;
+    } finally {
+      job.listeners.remove(report);
+      job.waiting--;
+      if (job.waiting == 0 && !job.done) {
+        if (identical(_active[jobKey], job)) _active.remove(jobKey);
+        job.token.cancel();
+      }
+    }
+  }
+
   static const Duration _defaultReceiveTimeout = Duration(seconds: 30);
 
   static Future<void> _commitCacheFile(File tempFile, String destPath) async {
@@ -63,7 +146,7 @@ class NetworkImageLoader {
     throw FileSystemException('Failed to commit cache file after retries', destPath);
   }
 
-  static Future<Uint8List> downloadAndCache({
+  static Future<Uint8List> _download({
     required String url,
     required String? cacheFolder,
     required String fileNameExtras,
@@ -282,6 +365,15 @@ class NetworkImageLoader {
       print('NetworkImage Exception :: delete cache file :: $e');
     }
   }
+}
+
+class _SharedDownload {
+  final CancelToken token = CancelToken();
+  final Set<void Function(int, int?)> listeners = {};
+  late final Future<Uint8List> future;
+  int waiting = 0;
+  bool fromCache = false;
+  bool done = false;
 }
 
 @immutable
