@@ -15,10 +15,16 @@ import 'package:lolisnatcher/src/widgets/common/flash_elements.dart';
 import 'package:dio/dio.dart';
 import 'package:lolisnatcher/src/data/tag_suggestion.dart';
 
+import 'dart:math';
+
+import 'package:lolisnatcher/src/handlers/settings_handler.dart';
+
 // TODO refactor
 
 class HydrusHandler extends BooruHandler {
   HydrusHandler(super.booru, super.limit);
+  @override
+  bool get hasSizeData => true;
 
   dynamic _fileIDs;
 
@@ -151,19 +157,43 @@ class HydrusHandler extends BooruHandler {
                   knownUrls.add(element.toString());
                 }
               }
+
+              final Map<String, dynamic> meta = parsedResponse['metadata'][i];
+              final String query = 'file_id=${meta['file_id']}&Hydrus-Client-API-Access-Key=${booru.apiKey}';
+              final String mime = meta['mime'] ?? '';
+              final int width = meta['width'] ?? 0;
+              final int height = meta['height'] ?? 0;
+              final bool isImage = mime.startsWith('image/');
+              final bool canRender =
+                  isImage && mime != 'image/gif' && meta['duration'] == null && width > 0 && height > 0;
+
+              final String fileUrl = '${booru.baseURL}/get_files/file?$query';
+              String thumbUrl = '${booru.baseURL}/get_files/thumbnail?$query';
+              String sampleUrl = isImage ? fileUrl : thumbUrl;
+
+              if (canRender) {
+                final String renderUrl = '${booru.baseURL}/get_files/render?$query&render_format=33&render_quality=85';
+                final double scale = min(1, 600 / max(width, height));
+                thumbUrl =
+                    '$renderUrl&width=${max(1, (width * scale).round())}&height=${max(1, (height * scale).round())}';
+                sampleUrl = renderUrl;
+              }
+
+              final bool isAnimated = isImage && (mime == 'image/gif' || meta['duration'] != null);
+              if (isAnimated && SettingsHandler.instance.gifsAsThumbnails) {
+                thumbUrl = fileUrl;
+              }
+
               final BooruItem item = BooruItem(
-                fileURL:
-                    "${booru.baseURL}/get_files/file?file_id=${parsedResponse['metadata'][i]['file_id']}&Hydrus-Client-API-Access-Key=${booru.apiKey}",
-                sampleURL:
-                    "${booru.baseURL}/get_files/thumbnail?file_id=${parsedResponse['metadata'][i]['file_id']}&Hydrus-Client-API-Access-Key=${booru.apiKey}",
-                thumbnailURL:
-                    "${booru.baseURL}/get_files/thumbnail?file_id=${parsedResponse['metadata'][i]['file_id']}&Hydrus-Client-API-Access-Key=${booru.apiKey}",
+                fileURL: fileUrl,
+                sampleURL: sampleUrl,
+                thumbnailURL: thumbUrl,
                 tagsList: tagList.map(Tag.new).toList(),
                 postURL:
                     "${booru.baseURL}/get_files/file_metadata?file_ids=[${parsedResponse['metadata'][i]['file_id']}]&Hydrus-Client-API-Access-Key=${booru.apiKey}",
                 fileExt: parsedResponse['metadata'][i]['ext'].toString().substring(1),
-                fileWidth: parsedResponse['metadata'][i]['width'].toDouble(),
-                fileHeight: parsedResponse['metadata'][i]['height'].toDouble(),
+                fileWidth: meta['width']?.toDouble(),
+                fileHeight: meta['height']?.toDouble(),
                 md5String: parsedResponse['metadata'][i]['hash'],
                 sources: knownUrls,
                 fileNameExtras: 'Hydrus_',

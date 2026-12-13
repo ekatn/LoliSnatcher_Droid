@@ -440,7 +440,7 @@ class _UserInterfacePageState extends State<UserInterfacePage> {
               Stack(
                 children: [
                   SettingsToggle(
-                    value: !settingsHandler.disableImageScaling ? false : settingsHandler.gifsAsThumbnails,
+                    value: settingsHandler.gifsAsThumbnails,
                     onChanged: (newValue) {
                       setState(() {
                         settingsHandler.gifsAsThumbnails = newValue;
@@ -448,14 +448,7 @@ class _UserInterfacePageState extends State<UserInterfacePage> {
                     },
                     title: context.loc.settings.interface.gifThumbnails,
                     leadingIcon: const Icon(Icons.gif),
-                    subtitle: Text(context.loc.settings.interface.gifThumbnailsRequires),
                   ),
-                  if (!settingsHandler.disableImageScaling)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.4),
-                      ),
-                    ),
                 ],
               ),
               SettingsOptionsList<ButtonPosition>(
