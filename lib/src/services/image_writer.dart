@@ -559,6 +559,13 @@ class ImageWriter {
 
   Future<String> writeMascotImage(String contentUri) async {
     await setPaths();
+    if (!Platform.isAndroid && contentUri.isNotEmpty) {
+      final String ext = contentUri.split('.').last.toLowerCase();
+      final String dir = await ServiceHandler.getConfigDir();
+      await Directory(dir).create(recursive: true);
+      await File(contentUri).copy('${dir}mascot.$ext');
+      return '${dir}mascot.$ext';
+    }
     if (contentUri.isNotEmpty) {
       final Uint8List? fileBytes = await ServiceHandler.getSAFFile(contentUri);
       final String fileExt = await ServiceHandler.getSAFFileExtension(contentUri);

@@ -20,6 +20,8 @@ import 'package:lolisnatcher/src/utils/debouncer.dart';
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:lolisnatcher/src/widgets/common/settings_widgets.dart';
 
+import 'package:file_selector/file_selector.dart';
+
 extension ThemeModeExt on ThemeMode {
   String locName(BuildContext context) => context.loc['settings.theme.$name'];
 }
@@ -504,9 +506,25 @@ class _ThemePageState extends State<ThemePage> {
                     : Text('${context.loc.settings.theme.currentMascotPath}: $mascotPathOverride'),
                 icon: const Icon(Icons.image_search_outlined),
                 action: () async {
-                  mascotPathOverride = await ServiceHandler.getImageSAFUri();
-                  needToWriteMascot = true;
-                  setState(() {});
+                  if (Platform.isAndroid) {
+                    mascotPathOverride = await ServiceHandler.getImageSAFUri();
+                    needToWriteMascot = true;
+                  } else {
+                    final XFile? file = await openFile(
+                      acceptedTypeGroups: const [
+                        XTypeGroup(
+                          label: 'images',
+                          extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'],
+                          uniformTypeIdentifiers: ['public.image'],
+                        ),
+                      ],
+                    );
+                    if (file == null) return;
+                    mascotPathOverride = await ImageWriter().writeMascotImage(file.path);
+                    await FileImage(File(mascotPathOverride)).evict();
+                    needToWriteMascot = false;
+                  }
+                  if (mounted) setState(() {});
                 },
               ),
               if (mascotPathOverride.isNotEmpty)
@@ -520,6 +538,45 @@ class _ThemePageState extends State<ThemePage> {
                     }
                     mascotPathOverride = '';
                     setState(() {});
+                  },
+                ),
+              SettingsButton(
+                name: 'Set custom loading GIF',
+                icon: const Icon(Icons.gif_box_outlined),
+                action: () async {
+                  final XFile? file = await openFile(
+                    acceptedTypeGroups: const [
+                      XTypeGroup(
+                        label: 'animations',
+                        extensions: ['gif', 'webp', 'png'],
+                        uniformTypeIdentifiers: ['public.image'],
+                      ),
+                    ],
+                  );
+                  if (file == null) return;
+
+                  final String dir = await ServiceHandler.getConfigDir();
+                  await Directory(dir).create(recursive: true);
+                  final String dest = '${dir}loading.${file.name.split('.').last.toLowerCase()}';
+                  await File(dest).writeAsBytes(await file.readAsBytes());
+                  await FileImage(File(dest)).evict();
+
+                  settingsHandler.loadingGifPathOverride = dest;
+                  await settingsHandler.saveSettings(restate: false);
+                  if (mounted) setState(() {});
+                },
+              ),
+              if (settingsHandler.loadingGifPathOverride.isNotEmpty)
+                SettingsButton(
+                  name: 'Remove custom loading GIF',
+                  icon: const Icon(Icons.delete_forever),
+                  action: () async {
+                    final File file = File(settingsHandler.loadingGifPathOverride);
+                    if (await file.exists()) await file.delete();
+
+                    settingsHandler.loadingGifPathOverride = '';
+                    await settingsHandler.saveSettings(restate: false);
+                    if (mounted) setState(() {});
                   },
                 ),
             ],

@@ -8,6 +8,8 @@ import 'package:lolisnatcher/src/widgets/common/bordered_text.dart';
 import 'package:lolisnatcher/src/widgets/common/loading_progress.dart';
 import 'package:lolisnatcher/src/widgets/image/image_viewer.dart';
 
+import 'dart:io';
+
 // TODO redesign
 
 class MediaLoading extends StatefulWidget {
@@ -345,7 +347,15 @@ class _MediaLoadingState extends State<MediaLoading> {
     } else {
       if (settingsHandler.loadingGif) {
         children = [
-          const Center(child: Image(image: AssetImage('assets/images/loading.gif'))),
+          Center(
+            child: settingsHandler.loadingGifPathOverride.isEmpty
+                ? const Image(image: AssetImage('assets/images/loading.gif'))
+                : Image.file(
+                    File(settingsHandler.loadingGifPathOverride),
+                    height: 200,
+                    errorBuilder: (_, _, _) => const Image(image: AssetImage('assets/images/loading.gif')),
+                  ),
+          ),
           const SizedBox(height: 30),
           LoadingText(
             text: percentDoneText,

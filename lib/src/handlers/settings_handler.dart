@@ -117,6 +117,7 @@ class SettingsHandler {
   ScrollDirection galleryScrollDirection = ScrollDirection.defaultValue;
   String extPathOverride = '';
   String drawerMascotPathOverride = '';
+  String loadingGifPathOverride = '';
   String backupPath = '';
   ButtonPosition zoomButtonPosition = ButtonPosition.defaultValue;
   ButtonPosition changePageButtonsPosition = ButtonPosition.defaultValueDesktopOnly;
@@ -272,6 +273,7 @@ class SettingsHandler {
     'autoLockTimeout',
     'enableDrawerMascot',
     'drawerMascotPathOverride',
+    'loadingGifPathOverride',
     'allowSelfSignedCerts',
     'showFps',
     'showPerf',
@@ -393,6 +395,10 @@ class SettingsHandler {
       'default': '',
     },
     'drawerMascotPathOverride': {
+      'type': 'string',
+      'default': '',
+    },
+    'loadingGifPathOverride': {
       'type': 'string',
       'default': '',
     },
@@ -1178,6 +1184,8 @@ class SettingsHandler {
         return extPathOverride;
       case 'drawerMascotPathOverride':
         return drawerMascotPathOverride;
+      case 'loadingGifPathOverride':
+        return loadingGifPathOverride;
       case 'backupPath':
         return backupPath;
       case 'enableDrawerMascot':
@@ -1557,6 +1565,9 @@ class SettingsHandler {
         break;
       case 'drawerMascotPathOverride':
         drawerMascotPathOverride = validatedValue;
+        break;
+      case 'loadingGifPathOverride':
+        loadingGifPathOverride = validatedValue;
         break;
       case 'enableDrawerMascot':
         enableDrawerMascot = validatedValue;
@@ -2381,6 +2392,14 @@ class SettingsHandler {
     try {
       await getStoragePermission();
       await loadSettings();
+      if (Platform.isIOS && drawerMascotPathOverride.isNotEmpty) {
+        final String name = drawerMascotPathOverride.split('/').last;
+        drawerMascotPathOverride = '${await ServiceHandler.getConfigDir()}$name';
+      }
+      if (Platform.isIOS && loadingGifPathOverride.isNotEmpty) {
+        final String name = loadingGifPathOverride.split('/').last;
+        loadingGifPathOverride = '${await ServiceHandler.getConfigDir()}$name';
+      }
       await Logger.setLogcatCaptureEnabled(captureLogcat);
       await setLocale(locale.value);
     } catch (e, s) {
