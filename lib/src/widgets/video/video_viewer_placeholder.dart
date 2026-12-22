@@ -3,12 +3,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:external_video_player_launcher/external_video_player_launcher.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 import 'package:lolisnatcher/src/data/booru.dart';
 import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
+
+import 'package:lolisnatcher/src/utils/tools.dart';
 
 class VideoViewerPlaceholder extends StatelessWidget {
   const VideoViewerPlaceholder({
@@ -74,12 +75,7 @@ class VideoViewerPlaceholder extends StatelessWidget {
                 ElevatedButton.icon(
                   label: Text(context.loc.media.video.openVideoInBrowser),
                   icon: const Icon(Icons.public),
-                  onPressed: () {
-                    launchUrlString(
-                      item.fileURL,
-                      mode: LaunchMode.externalApplication,
-                    );
-                  },
+                  onPressed: () => Tools.openInWebview(context, item.fileURL),
                 ),
               ],
             ),

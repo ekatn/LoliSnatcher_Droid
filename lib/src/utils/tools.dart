@@ -20,7 +20,24 @@ import 'package:lolisnatcher/src/utils/logger.dart';
 import 'package:lolisnatcher/src/widgets/dialogs/timed_leave_dialog.dart';
 import 'package:lolisnatcher/src/widgets/webview/webview_page.dart';
 
+import 'package:url_launcher/url_launcher_string.dart';
+
 class Tools {
+  static Future<void> openInWebview(BuildContext context, String url) async {
+    if (url.isEmpty) return;
+    final String encoded = Uri.encodeFull(url);
+
+    if (!ContentPolicy.canOpenWebview) {
+      // webview isn't allowed on this build, fall back to the system browser
+      await launchUrlString(encoded, mode: LaunchMode.externalApplication);
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => InAppWebviewView(initialUrl: encoded)),
+    );
+  }
+
   // code taken from: https://gist.github.com/zzpmaster/ec51afdbbfa5b2bf6ced13374ff891d9
   static String formatBytes(
     int bytes,

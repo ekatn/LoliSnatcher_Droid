@@ -11,7 +11,6 @@ import 'package:external_video_player_launcher/external_video_player_launcher.da
 import 'package:get/get.dart' hide ContextExt, FirstWhereOrNullExt;
 import 'package:lolisnatcher/src/utils/extensions.dart';
 import 'package:preload_page_view/preload_page_view.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 import 'package:lolisnatcher/src/boorus/hydrus_handler.dart';
 import 'package:lolisnatcher/src/data/booru.dart';
@@ -577,16 +576,7 @@ class _HideableAppBarState extends State<HideableAppBar> {
       case .info:
         return () async => widget.onOpenDrawer?.call();
       case .open:
-        return () async {
-          // url to html encoded
-          final String url = Uri.encodeFull(item.postURL);
-          unawaited(
-            launchUrlString(
-              url,
-              mode: LaunchMode.externalApplication,
-            ),
-          );
-        };
+        return () async => Tools.openInWebview(context, item.postURL);
       case .autoscroll:
         return () async => autoScrollState(!autoScroll);
       case .snatch:

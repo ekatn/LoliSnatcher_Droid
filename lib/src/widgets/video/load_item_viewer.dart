@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'package:dio/dio.dart';
 import 'package:lolisnatcher/src/handlers/settings_handler.dart';
-import 'package:url_launcher/url_launcher_string.dart';
 
 import 'package:lolisnatcher/src/data/booru_item.dart';
 import 'package:lolisnatcher/src/handlers/booru_handler.dart';
 import 'package:lolisnatcher/src/widgets/thumbnail/thumbnail.dart';
+
+import 'package:lolisnatcher/src/utils/tools.dart';
 
 class LoadItemViewer extends StatefulWidget {
   const LoadItemViewer({
@@ -125,23 +126,13 @@ class _LoadItemViewerState extends State<LoadItemViewer> {
                   ),
                   const SizedBox(height: 10),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      launchUrlString(
-                        widget.item.fileURL,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    },
+                    onPressed: () => Tools.openInWebview(context, widget.item.fileURL),
                     icon: const Icon(Icons.public),
                     label: Text(context.loc.media.video.openFileInBrowser),
                   ),
                   const SizedBox(height: 10),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      launchUrlString(
-                        widget.item.postURL,
-                        mode: LaunchMode.externalApplication,
-                      );
-                    },
+                    onPressed: () => Tools.openInWebview(context, widget.item.postURL),
                     icon: const Icon(Icons.public),
                     label: Text(context.loc.media.video.openPostInBrowser),
                   ),
